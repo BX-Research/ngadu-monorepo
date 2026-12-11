@@ -1,0 +1,93 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFirebaseConfig } from "./firebaseConfig";
+import { authErrorMessage } from "./authErrors";
+import { isPublicPath } from "./authRoutes";
+import { fetchProfile, ProfileUnauthorized, ProfileUnavailable } from "./me";
+
+const env = {
+  NEXT_PUBLIC_FIREBASE_API_KEY: " key ",
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: " demo.firebaseapp.com ",
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: " demo-ngadu ",
+  NEXT_PUBLIC_FIREBASE_APP_ID: " app-id ",
+};
+
+test("Firebase config requires the public web settings", () => {
+  assert.deepEqual(readFirebaseConfig(env), {
+    apiKey: "key",
+    authDomain: "demo.firebaseapp.com",
+    projectId: "demo-ngadu",
+    appId: "app-id",
+    emulatorHost: null,
+  });
+  assert.equal(
+    readFirebaseConfig({ ...env, NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: " 127.0.0.1:9099 " })?.emulatorHost,
+    "127.0.0.1:9099",
+  );
+  for (const key of Object.keys(env)) {
+    assert.equal(readFirebaseConfig({ ...env, [key]: "  " }), null, key);
+  }
+  assert.equal(readFirebaseConfig({}), null);
+});
+
+test("auth errors are friendly and distinct", () => {
+  const codes = [
+    "auth/popup-closed-by-user",
+    "auth/popup-blocked",
+    "auth/unauthorized-domain",
+    "auth/operation-not-allowed",
+    "auth/network-request-failed",
+  ];
+  const messages = codes.map((code) => authErrorMessage(code));
+  assert.equal(new Set(messages).size, messages.length);
+  assert.ok(messages.every((message) => message.length > 0));
+  assert.match(authErrorMessage("auth/something-else"), /try again/i);
+  assert.match(authErrorMessage(undefined), /try again/i);
+});
+
+test("only login and leaderboard are public", () => {
+  for (const path of ["/login", "/login/", "/leaderboard", "/leaderboard/anything"]) {
+    assert.equal(isPublicPath(path), true, path);
+  }
+  for (const path of ["/", "/matches", "/profile"]) {
+    assert.equal(isPublicPath(path), false, path);
+  }
+});
+
+test("fetchProfile sends a token and refreshes once after a 401", async () => {
+  const requests: Array<{ token: string | null; cache: RequestCache | undefined }> = [];
+  let calls = 0;
+  const fetcher = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    calls++;
+    const headers = new Headers(init?.headers);
+    requests.push({ token: headers.get("Authorization"), cache: init?.cache });
+    if (calls === 1) return new Response("unauthorized", { status: 401 });
+    return Response.json({ id: "user-1", display_name: "Avery" });
+  }) as typeof fetch;
+  const tokenCalls: boolean[] = [];
+  const profile = await fetchProfile(async (force) => {
+    tokenCalls.push(force);
+    return force ? "refreshed" : "stale";
+  }, fetcher);
+
+  assert.deepEqual(profile, { id: "user-1", display_name: "Avery" });
+  assert.deepEqual(tokenCalls, [false, true]);
+  assert.deepEqual(requests, [
+    { token: "Bearer stale", cache: "no-store" },
+    { token: "Bearer refreshed", cache: "no-store" },
+  ]);
+});
+
+test("fetchProfile rejects a second 401 and unavailable responses", async () => {
+  const unauthorized = (async () => new Response("no", { status: 401 })) as typeof fetch;
+  await assert.rejects(
+    fetchProfile(async () => "token", unauthorized),
+    (error) => error instanceof ProfileUnauthorized,
+  );
+
+  const unavailable = (async () => new Response("no", { status: 503 })) as typeof fetch;
+  await assert.rejects(
+    fetchProfile(async () => "token", unavailable),
+    (error) => error instanceof ProfileUnavailable,
+  );
+});
