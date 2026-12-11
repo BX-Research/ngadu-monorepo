@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFirebaseConfig } from "./firebaseConfig";
 import { authErrorMessage } from "./authErrors";
 import { isPublicPath } from "./authRoutes";
@@ -11,6 +12,19 @@ const env = {
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: " demo-ngadu ",
   NEXT_PUBLIC_FIREBASE_APP_ID: " app-id ",
 };
+
+test("Firebase config uses literal public env references for Next inlining", () => {
+  const source = readFileSync(new URL("./firebaseConfig.ts", import.meta.url), "utf8");
+  for (const key of [
+    "NEXT_PUBLIC_FIREBASE_API_KEY",
+    "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
+    "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+    "NEXT_PUBLIC_FIREBASE_APP_ID",
+    "NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST",
+  ]) {
+    assert.match(source, new RegExp(`process\\.env\\.${key}`), key);
+  }
+});
 
 test("Firebase config requires the public web settings", () => {
   assert.deepEqual(readFirebaseConfig(env), {
