@@ -50,6 +50,25 @@ func Configure(path string, defaults map[string]string, port string) error {
 		}
 		values[key] = value
 	}
+	firebaseKeys := []string{}
+	projectID, projectExists := existing["FIREBASE_PROJECT_ID"]
+	if !projectExists {
+		projectID = defaults["FIREBASE_PROJECT_ID"]
+	}
+	if projectExists || projectID != "" {
+		values["FIREBASE_PROJECT_ID"] = projectID
+		firebaseKeys = append(firebaseKeys, "FIREBASE_PROJECT_ID")
+		if host, hostExists := existing["FIREBASE_AUTH_EMULATOR_HOST"]; hostExists {
+			values["FIREBASE_AUTH_EMULATOR_HOST"] = host
+			firebaseKeys = append(firebaseKeys, "FIREBASE_AUTH_EMULATOR_HOST")
+		} else if projectID == "demo-ngadu" {
+			if host := defaults["FIREBASE_AUTH_EMULATOR_HOST"]; host != "" {
+				values["FIREBASE_AUTH_EMULATOR_HOST"] = host
+				firebaseKeys = append(firebaseKeys, "FIREBASE_AUTH_EMULATOR_HOST")
+			}
+		}
+	}
+	keys = append(keys, firebaseKeys...)
 	lines := []string{}
 	seen := map[string]bool{}
 	encode := func(key string) (string, error) {
