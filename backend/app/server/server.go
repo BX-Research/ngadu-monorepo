@@ -5,6 +5,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/BX-Research/ngadu-monorepo/backend/app/auth"
 	"github.com/BX-Research/ngadu-monorepo/backend/app/routes"
 	"github.com/BX-Research/ngadu-monorepo/backend/app/services"
 	"github.com/gofiber/fiber/v3"
@@ -14,6 +15,8 @@ type Dependencies struct {
 	Users       services.UserFinder
 	Leaderboard services.LeaderboardReader
 	Photos      services.PhotoSigner
+	Verifier    auth.Verifier
+	Provisioner services.UserProvisioner
 	Ready       func(context.Context) error
 }
 
@@ -32,5 +35,6 @@ func New(deps Dependencies) *fiber.App {
 	})
 	routes.LeaderboardRoutes(app, deps.Leaderboard, deps.Photos)
 	routes.UserRoutes(app, deps.Users)
+	routes.MeRoutes(app, deps.Verifier, deps.Provisioner)
 	return app
 }
