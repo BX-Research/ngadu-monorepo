@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
+import { Suspense } from "react";
+import AuthGuard from "./components/AuthGuard";
+import AuthProvider from "./components/AuthProvider";
 import "./globals.css";
 
 // One family, two voices: normal width for reading, condensed black italic for scores.
@@ -25,7 +28,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${archivo.variable} h-full antialiased`}>
-      <body><div className="app-window">{children}</div></body>
+      <body><div className="app-window"><AuthProvider><Suspense fallback={null}><AuthGuard>{children}</AuthGuard></Suspense></AuthProvider></div></body>
     </html>
   );
 }

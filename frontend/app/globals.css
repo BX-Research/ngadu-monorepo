@@ -243,3 +243,19 @@ a.result-row:hover .result-players { text-decoration: underline; text-underline-
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Auth ---------- */
+.auth-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.auth-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; }
+.signout-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 2px solid #ffffff66; border-radius: 10px; background: transparent; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+.signout-button:hover { background: #ffffff1f; }
+.login-shell { display: grid; place-items: center; padding: var(--gutter); }
+.login-panel { width: 100%; max-width: 380px; padding: 28px 24px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px #141a6e14, 0 18px 50px #141a6e1f; }
+.login-brand { color: var(--court); font-size: 36px; }
+.login-panel h1 { margin: 18px 0 8px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+.login-panel p { margin: 0; color: var(--muted); }
+.login-error { margin: 16px 0 0; padding: 12px 14px; border-left: 4px solid var(--loss); background: #fbe3df; color: #6d140e; font-size: 15px; }
+.login-panel .primary-button { margin-top: 22px; }
+.login-panel .primary-button:disabled { opacity: .6; cursor: wait; }
+.login-panel .text-link { margin-top: 14px; }
+.auth-status { margin: 28px var(--gutter); }
