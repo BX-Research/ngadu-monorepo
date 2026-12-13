@@ -124,7 +124,8 @@ integration remain outside this implementation. Demo match results in browser
 storage do not update global ratings. The proposed rating algorithm and its
 two-sided result confirmation are specified in
 [mmr-rating-system.md](mmr-rating-system.md); score-driven rating updates and
-tier display are not implemented.
+profile tier pages are not implemented. The leaderboard returns each player's
+derived tier, and a new player's rating starts at 150.
 
 ## 8. Sessions and participation
 

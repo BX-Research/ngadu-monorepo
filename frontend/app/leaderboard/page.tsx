@@ -71,7 +71,7 @@ export default function LeaderboardRoute() {
                 <small>{player.wins} won, {player.losses} lost</small>
               </span>
               <strong className="ladder-rating numeral">{player.rating.toLocaleString("en-US")}</strong>
-              <span className="tier-badge" data-tier={player.tier}>{player.tier}</span>
+              {player.tier && <span className="tier-badge" data-tier={player.tier} aria-label={`Tier ${player.tier}`}>{player.tier}</span>}
             </li>
           ))}
         </ol>

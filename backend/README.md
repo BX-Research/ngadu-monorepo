@@ -44,16 +44,19 @@ use requires an explicit authentication and application-permission policy.
 {
   "total_players": 24,
   "players": [
-    { "rank": 1, "user_id": "00000000-0000-4000-8000-000000000201", "display_name": "Adi Demo", "rating": 1750, "wins": 30, "losses": 5, "photo_url": null }
+    { "rank": 1, "user_id": "00000000-0000-4000-8000-000000000201", "display_name": "Adi Demo", "rating": 1750, "tier": "S", "wins": 30, "losses": 5, "photo_url": null }
   ]
 }
 ```
 
-The example shows one row; responses contain up to 10. `photo_url` is either a
-15-minute signed private S3 URL or null. Object keys and storage credentials are
-not returned. No bucket listing or per-player object checks occur during reads.
-Missing objects fall back in the browser; invalid storage configuration yields
-null URLs without failing the leaderboard.
+The example shows one row; responses contain up to 10. `tier` is derived from
+the rating on each request (D, C, B, A, or S) and is never stored. `photo_url`
+is either a 15-minute signed private S3 URL or null. Object keys and storage
+credentials are not returned. No bucket listing or per-player object checks
+occur during reads. Missing objects fall back in the browser; invalid storage
+configuration yields null URLs without failing the leaderboard. Demo fixture
+ratings are legacy snapshots and may exceed the 0..1500 ladder used for new
+matches; editing them changes what the local page shows.
 
 Ranks are sequential, ordered by rating descending then user UUID ascending.
 Count and list use a single database statement. Each request queries stored

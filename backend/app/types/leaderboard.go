@@ -5,6 +5,7 @@ type RankedPlayer struct {
 	UserID      string  `json:"user_id"`
 	DisplayName string  `json:"display_name"`
 	Rating      int     `json:"rating"`
+	// Tier is derived from Rating by the handler and never stored.
 	Tier        string  `json:"tier"`
 	Wins        int     `json:"wins"`
 	Losses      int     `json:"losses"`
