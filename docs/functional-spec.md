@@ -118,9 +118,12 @@ reconstructed by rollback. Historical migrations remain unchanged.
 
 The current local read API has no authentication. Firebase verification and
 application permissions for future protected operations remain unimplemented.
-Seasons, separate match-format ladders, score-driven rating updates, upload APIs/UI,
-and dashboard/match-page integration remain outside this implementation. Demo
-match results in browser storage do not update global ratings.
+Seasons, separate match-format ladders, upload APIs/UI, and dashboard/match-page
+integration remain outside this implementation. Demo match results in browser
+storage do not update global ratings. The proposed rating algorithm and its
+two-sided result confirmation are specified in
+[mmr-rating-system.md](mmr-rating-system.md); score-driven rating updates and
+tier display are not implemented.
 
 ## 8. Sessions and participation
 

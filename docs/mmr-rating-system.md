@@ -1,8 +1,7 @@
 # MMR and tier system
 
-Status: proposed, awaiting evaluation. Doc only; no logic is implemented yet.
-All rating logic lives in the Go backend. The frontend only displays rating and
-tier.
+Status: design settled 2026-12-13, implementation not started. All rating logic
+lives in the Go backend. The frontend only displays rating and tier.
 
 ## 1. Tiers
 
@@ -96,8 +95,7 @@ tier-sized bonus. Tier only explains the number, it does not change it.
 - No draw handling: badminton matches always have a winner.
 - Wins and losses counters increment for every player on each side.
 - A doubles team splits one rating change, applied identically to both players.
-- A player's first rated match needs a starting rating; starting everyone at
-  150 (D, middle of the lowest tier) is the simple choice. Placement matches
+- A new player starts at 150 (D, middle of the lowest tier). Placement matches
   are deferred.
 
 ## 4. Result confirmation (anti-abuse)
@@ -127,8 +125,8 @@ expired           -- organizer resolves ----->   confirmed | voided
 confirmed         -- organizer corrects ----->   voided (delta reversed)
 ```
 
-Default window: 48 hours. Auto-approve on timeout is explicitly rejected: it
-lets anyone claim a win against an inactive opponent. A missed confirmation
+Confirmation window: 48 hours. Auto-approve on timeout is explicitly rejected:
+it lets anyone claim a win against an inactive opponent. A missed confirmation
 costs the honest winner points, so the organizer can resolve an expired match
 manually.
 
@@ -150,9 +148,10 @@ manually.
 6. The score (e.g. 21-18) is optional and never affects MMR. A disputed score
    goes to the organizer; only the winner matters for the rating.
 7. An organizer can resolve a disputed or expired match and can void a confirmed
-   one. Organizers do not enter new results on players' behalf; that was
-   rejected because it puts all of match day on one person and removes the
-   second signature.
+   one, including a match the organizer played in. The decision is audited and
+   visible in the match history. Organizers do not enter new results on players'
+   behalf; that was rejected because it puts all of match day on one person and
+   removes the second signature.
 
 ### Stored data
 
@@ -197,8 +196,8 @@ cliff, but two knobs instead of one and the floor interacts badly with the
 multiplier. Rejected: not worth the extra parameter until the base numbers
 prove too flat.
 
-If the base swing feels too small after evaluation, `K` is the one constant to
-raise (e.g. `K = 64` widens the band to roughly 25-64).
+`K` is the one constant to tune later if the swing proves too flat (e.g.
+`K = 64` widens the band to roughly 25-64).
 
 ## 6. Backend shape
 
@@ -218,16 +217,17 @@ raise (e.g. `K = 64` widens the band to roughly 25-64).
   service tests for confirm-once, wrong-player rejection, dispute freezes the
   ladder, expiry leaves it untouched, and reversal restores the snapshots.
 
-## 7. Open questions for evaluation
+## 7. Settled decisions
 
-1. Is `K = 50` enough drama? (D beating S = +50 vs +25 for an even match.)
-2. Doubles as a team average, or some other combination?
-3. Starting rating for a new player: 150, or something else?
-4. 48-hour confirmation window: fine, or shorter (a session ends that night)?
-5. Can an organizer who played in the match resolve its dispute? (Audited, but
-   self-resolution is a loophole.)
-6. Seasons and rating resets: deferred, but the algorithm must stay stateless
-   per match so a reset is just deleting rows.
-7. `docs/functional-spec.md` section 7 should link here and drop its
-   "score-driven rating updates remain outside this implementation" line once
-   this is approved.
+| Question | Decision |
+| --- | --- |
+| Upset swing | `K = 50`, floor 25 (section 2) |
+| Doubles strength | Team average; both partners receive the same delta |
+| Starting rating | 150, middle of D |
+| Confirmation window | 48 hours, then `expired`; no auto-approve |
+| Organizer who played | May resolve its own dispute; audited and visible |
+| Tier | Derived from rating, never stored |
+| Score | Optional, never affects MMR |
+
+Out of scope for the first implementation: seasons and rating resets, placement
+matches, anti-farming rules, and casual matches outside an organizer session.
