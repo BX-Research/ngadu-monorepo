@@ -30,3 +30,5 @@ Thumbs.db
 
 # Superpowers planning artifacts
 docs/superpowers/
+# Superpowers execution workspace
+.superpowers/
