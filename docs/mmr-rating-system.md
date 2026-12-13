@@ -1,7 +1,9 @@
 # MMR and tier system
 
-Status: design settled 2026-12-13, implementation not started. All rating logic
-lives in the Go backend. The frontend only displays rating and tier.
+Status: design settled 2026-12-13. The rating math lives in
+`backend/internal/rating`. Result confirmation and its API are not implemented
+yet. All rating logic lives in the Go backend; the frontend only displays
+rating and tier.
 
 ## 1. Tiers
 
