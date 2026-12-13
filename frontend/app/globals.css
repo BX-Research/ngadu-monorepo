@@ -209,6 +209,7 @@ a.result-row:hover .result-players { text-decoration: underline; text-underline-
 .ladder-name strong { display: block; font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ladder-name small { color: var(--muted); font-size: 14px; }
 .ladder-rating { font-size: 30px; }
+.tier-badge { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--chip); color: var(--ink); font-size: 15px; font-weight: 800; }
 
 .state-panel { margin: 0; padding: 22px; border-radius: 14px; background: var(--chip); font-size: 16px; }
 .state-panel h2 { margin: 0 0 6px; font-size: 22px; font-weight: 800; }

@@ -3,6 +3,7 @@ export type RankedPlayer = {
   user_id: string;
   display_name: string;
   rating: number;
+  tier: string;
   wins: number;
   losses: number;
   photo_url: string | null;
