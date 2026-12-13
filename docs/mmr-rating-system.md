@@ -79,7 +79,7 @@ tier-sized bonus. Tier only explains the number, it does not change it.
 | B 750 | A 1050 | B wins | +42 | -42 |
 | A 1050 | B 750 | A wins (expected) | +25 | -25 |
 | D 150 + A 1050 (avg 600) | B 750 + B 750 (avg 750) | first pair wins | +35 each | -35 each |
-| S 1490 | D 150 | S wins (upset) | +10 (capped at 1500) | -25 |
+| S 1490 | D 150 | S wins (expected) | +10 (capped at 1500) | -25 |
 
 ### Boundary behavior
 
@@ -100,7 +100,75 @@ tier-sized bonus. Tier only explains the number, it does not change it.
   150 (D, middle of the lowest tier) is the simple choice. Placement matches
   are deferred.
 
-## 4. Alternatives considered
+## 4. Result confirmation (anti-abuse)
+
+MMR changes only when a **published match** is confirmed by both sides. Nothing
+else moves a rating: no report, a dispute, an expiry, or a void leaves every
+rating untouched.
+
+### States
+
+| State | Meaning | MMR |
+| --- | --- | --- |
+| `scheduled` | Published pairing, no result reported | none |
+| `awaiting_confirm` | A player on the winning side reported "we won" | none |
+| `confirmed` | A player on the losing side confirmed "we lost", or an organizer resolved a dispute | applied once |
+| `disputed` | The other side reported the opposite winner or rejected the report | frozen |
+| `expired` | No confirmation within the window | none |
+| `voided` | An organizer cancelled or reversed the result | none, or the stored delta reversed |
+
+```
+scheduled         -- winning side reports --->   awaiting_confirm
+awaiting_confirm  -- losing side confirms --->   confirmed        (MMR applied once)
+awaiting_confirm  -- opponent disputes ------>   disputed
+awaiting_confirm  -- window passes ---------->   expired
+disputed          -- organizer resolves ----->   confirmed | voided
+expired           -- organizer resolves ----->   confirmed | voided
+confirmed         -- organizer corrects ----->   voided (delta reversed)
+```
+
+Default window: 48 hours. Auto-approve on timeout is explicitly rejected: it
+lets anyone claim a win against an inactive opponent. A missed confirmation
+costs the honest winner points, so the organizer can resolve an expired match
+manually.
+
+### Rules
+
+1. A result attaches only to an existing published match. The server knows its
+   players; the client never creates a match at result time.
+2. Only a player in that match may report or confirm, checked from the Firebase
+   ID token. The player who reports cannot also confirm the same report.
+3. One player per side is enough to act for that side: doubles partners share
+   one outcome. Both teammates confirming is allowed but idempotent.
+4. The first confirmation counts. One match can be confirmed once, enforced by a
+   unique row per match, so a concurrent double-click or retry cannot apply the
+   delta twice.
+5. Everything is audited: who reported, who confirmed, when, the winner's and
+   loser's ratings before the match, and the delta applied. A correction after
+   `confirmed` reverses the stored delta instead of recomputing from current
+   ratings.
+6. The score (e.g. 21-18) is optional and never affects MMR. A disputed score
+   goes to the organizer; only the winner matters for the rating.
+7. An organizer can resolve a disputed or expired match and can void a confirmed
+   one. Organizers do not enter new results on players' behalf; that was
+   rejected because it puts all of match day on one person and removes the
+   second signature.
+
+### Stored data
+
+One row per match (unique `match_id`): state, winning side, optional score,
+`reported_by`, `reported_at`, `confirmed_by`, `confirmed_at`, `resolved_by`,
+`winner_rating_before`, `loser_rating_before`, `rating_delta`, `applied_at`.
+The rating snapshots are what make an exact reversal possible.
+
+### Accepted risk
+
+Friends who collude (deliberately trading wins) cannot be stopped technically.
+The defenses are published pairings, organizer visibility, and a visible match
+history. Anti-farming rules (unique-opponent minimums, decay) are out of scope
+for the first version.
+
+## 5. Alternatives considered
 
 ### A. Tier-gap table
 
@@ -132,25 +200,34 @@ prove too flat.
 If the base swing feels too small after evaluation, `K` is the one constant to
 raise (e.g. `K = 64` widens the band to roughly 25-64).
 
-## 5. Backend shape
+## 6. Backend shape
 
 - `backend/internal/rating/rating.go`: pure functions `Tier(rating int) string`
   and `Delta(winnerRating, loserRating int) int`. No database, no HTTP.
-- Result recording (authorization, transaction, updating both players and
-  `wins`/`losses`) belongs in `backend/app/services` once the match-result
-  endpoint exists.
-- No migration needed: `ratings.rating` is already an integer with `wins` and
-  `losses`.
-- Unit tests: a table-driven test over the example rows above, asserting exact
-  deltas and floor/cap behavior.
+- `backend/app/services/results.go`: the state machine. Report, confirm,
+  dispute, expire, resolve. Every transition is one transaction that locks the
+  match result row.
+- Confirm applies the delta, increments `wins`/`losses`, and stores the rating
+  snapshots in the same transaction. The unique row per match makes a second
+  application impossible.
+- Migration: new `match_results` (or equivalent) table from section 4. The
+  published-match table itself is still only conceptual in the functional spec,
+  so it has to exist first or this ships against the session/round shape that
+  spec settles on. `ratings.rating` stays an integer.
+- Tests: a table-driven rating test over the example rows in section 2, plus
+  service tests for confirm-once, wrong-player rejection, dispute freezes the
+  ladder, expiry leaves it untouched, and reversal restores the snapshots.
 
-## 6. Open questions for evaluation
+## 7. Open questions for evaluation
 
 1. Is `K = 50` enough drama? (D beating S = +50 vs +25 for an even match.)
 2. Doubles as a team average, or some other combination?
 3. Starting rating for a new player: 150, or something else?
-4. Seasons and rating resets: deferred, but the algorithm must stay stateless
+4. 48-hour confirmation window: fine, or shorter (a session ends that night)?
+5. Can an organizer who played in the match resolve its dispute? (Audited, but
+   self-resolution is a loophole.)
+6. Seasons and rating resets: deferred, but the algorithm must stay stateless
    per match so a reset is just deleting rows.
-5. `docs/functional-spec.md` section 7 should link here and drop its
+7. `docs/functional-spec.md` section 7 should link here and drop its
    "score-driven rating updates remain outside this implementation" line once
    this is approved.
