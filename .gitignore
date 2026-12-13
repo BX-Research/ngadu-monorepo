@@ -27,3 +27,6 @@ Thumbs.db
 
 # Air development build output
 /backend/**/tmp/
+
+# Superpowers planning artifacts
+docs/superpowers/
