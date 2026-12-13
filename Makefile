@@ -57,6 +57,7 @@ dev: dev-env
 	@trap 'trap - EXIT INT TERM; if jobs -p | read pid; then kill 0; fi' EXIT INT TERM; \
 	$(MAKE) dev-backend & \
 	$(MAKE) dev-frontend & \
+	$(MAKE) auth-emulator
 	wait
 
 dev-env: .env frontend/.env.local
