@@ -22,8 +22,11 @@ func (s *ladderStub) Leaderboard(ctx context.Context) (types.Leaderboard, error)
 	if _, ok := ctx.Deadline(); !ok {
 		return types.Leaderboard{}, errors.New("missing deadline")
 	}
-	return types.Leaderboard{TotalPlayers: 1,
-		Players: []types.RankedPlayer{{Rank: 1, UserID: "player", DisplayName: "Test Player", Rating: 1500}}}, s.err
+	return types.Leaderboard{TotalPlayers: 2,
+		Players: []types.RankedPlayer{
+			{Rank: 1, UserID: "veteran", DisplayName: "Veteran", Rating: 1500},
+			{Rank: 2, UserID: "rookie", DisplayName: "Rookie", Rating: 0},
+		}}, s.err
 }
 
 type photoStub struct{ err error }
@@ -69,6 +72,14 @@ func TestLeaderboardHandler(t *testing.T) {
 				if players[0].(map[string]any)["photo_url"] == nil {
 					t.Fatal("missing signed photo")
 				}
+				for _, p := range players {
+					if _, ok := p.(map[string]any)["tier"].(string); !ok {
+						t.Fatal("missing tier")
+					}
+				}
+				if players[0].(map[string]any)["tier"] != "S" || players[1].(map[string]any)["tier"] != "D" {
+					t.Fatal("wrong tier")
+				}
 			}
 		})
 	}
@@ -85,7 +96,7 @@ func TestLeaderboardPhotoFailureDoesNotHideStandings(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if res.StatusCode != 200 || len(body.Players) != 1 || body.Players[0].PhotoURL != nil {
+	if res.StatusCode != 200 || len(body.Players) != 2 || body.Players[0].PhotoURL != nil || body.Players[0].Tier == "" {
 		t.Fatal("storage failure affected standings")
 	}
 }

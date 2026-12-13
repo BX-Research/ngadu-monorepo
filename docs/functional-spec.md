@@ -101,7 +101,8 @@ sequential ranks and the total number of ranked players.
 `GET /api/leaderboard` in Go is available by default and is forwarded by the
 same-origin Next.js `/api/leaderboard` endpoint. Responses contain
 `total_players` and `players`; each player includes rank, user ID, display name,
-rating, wins, losses, and an optional 15-minute signed S3 photo URL. Object keys
+rating, derived tier (D, C, B, A, or S), wins, losses, and an optional
+15-minute signed S3 photo URL. Object keys
 and storage credentials remain server-side. Reads use no leaderboard caching.
 
 The page provides loading, empty, retryable error, and success states, supports

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"github.com/BX-Research/ngadu-monorepo/backend/app/types"
+	"github.com/BX-Research/ngadu-monorepo/backend/internal/rating"
 	"github.com/gofiber/fiber/v3"
 	"time"
 )
@@ -29,6 +30,7 @@ func GetLeaderboard(db LeaderboardReader, photos PhotoSigner) fiber.Handler {
 		}
 		for i := range result.Players {
 			p := &result.Players[i]
+			p.Tier = rating.Tier(p.Rating)
 			p.PhotoURL = nil
 			if photos != nil {
 				if url, err := photos.PhotoURL(ctx, p.UserID); err == nil && url != "" {
