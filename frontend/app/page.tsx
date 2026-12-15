@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import AppFrame from "./components/AppFrame";
+import AuthGuard from "./components/AuthGuard";
 import Scoreboard from "./components/Scoreboard";
 import { demoMatchesSnapshot, DEMO_PLAYERS, getDemoStandings, parseDemoMatchesSnapshot, subscribeDemoMatches } from "./lib/demoMatches";
 import { opponentNames, shortDate, signedPoints, teamNames } from "./lib/display";
@@ -18,6 +19,14 @@ const sampleFeed: FeedItem[] = [
 ];
 
 export default function Home() {
+  return (
+    <AuthGuard>
+      <HomeContent />
+    </AuthGuard>
+  );
+}
+
+function HomeContent() {
   const snapshot = useSyncExternalStore(subscribeDemoMatches, demoMatchesSnapshot, () => null);
   const created = parseDemoMatchesSnapshot(snapshot ?? "[]");
   const completed = created.filter((match) => match.status === "completed" && match.score);

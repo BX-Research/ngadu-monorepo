@@ -52,6 +52,26 @@ func TestNewUsesInjectedDependencies(t *testing.T) {
 	}
 }
 
+func TestMeIsUnavailableWithoutVerifier(t *testing.T) {
+	app := New(Dependencies{Leaderboard: ladder{}, Ready: func(context.Context) error { return nil }})
+	res, err := app.Test(httptest.NewRequest("GET", "/api/me", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 503 {
+		t.Fatalf("me status = %d, want 503", res.StatusCode)
+	}
+	ladderRes, err := app.Test(httptest.NewRequest("GET", "/api/leaderboard", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ladderRes.Body.Close()
+	if ladderRes.StatusCode != 200 {
+		t.Fatalf("leaderboard status = %d, want 200", ladderRes.StatusCode)
+	}
+}
+
 func TestNewWithoutPhotosKeepsLeaderboardAvailable(t *testing.T) {
 	app := New(Dependencies{Leaderboard: ladder{}, Ready: func(context.Context) error { return nil }})
 	response, err := app.Test(httptest.NewRequest("GET", "/api/leaderboard", nil))

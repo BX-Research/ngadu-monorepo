@@ -46,6 +46,61 @@ func TestConfigurePreservesSettingsAndWritesLocalEndpoint(t *testing.T) {
 	}
 }
 
+func TestConfigureAddsFirebaseDefaultsIdempotently(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	original := "# keep this comment\nDATABASE_URL=postgres://unchanged\n"
+	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defaults := map[string]string{
+		"FIREBASE_PROJECT_ID":         "demo-ngadu",
+		"FIREBASE_AUTH_EMULATOR_HOST": "127.0.0.1:9099",
+	}
+	if err := Configure(path, defaults, "9000"); err != nil {
+		t.Fatal(err)
+	}
+	first, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"# keep this comment", "DATABASE_URL=postgres://unchanged", "FIREBASE_PROJECT_ID=demo-ngadu", "FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099"} {
+		if !strings.Contains(string(first), text) {
+			t.Fatalf("missing configured line %q", text)
+		}
+	}
+	if err := Configure(path, defaults, "9000"); err != nil {
+		t.Fatal(err)
+	}
+	second, _ := os.ReadFile(path)
+	if string(first) != string(second) {
+		t.Fatal("repeat setup changed the file")
+	}
+}
+
+func TestConfigurePreservesRealFirebaseProject(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(path, []byte("FIREBASE_PROJECT_ID=real-project\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defaults := map[string]string{
+		"FIREBASE_PROJECT_ID":         "demo-ngadu",
+		"FIREBASE_AUTH_EMULATOR_HOST": "127.0.0.1:9099",
+	}
+	if err := Configure(path, defaults, "9000"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := godotenv.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data["FIREBASE_PROJECT_ID"] != "real-project" {
+		t.Fatalf("project = %q", data["FIREBASE_PROJECT_ID"])
+	}
+	if _, ok := data["FIREBASE_AUTH_EMULATOR_HOST"]; ok {
+		t.Fatal("emulator host added for a real project")
+	}
+}
+
 func TestConfigureRejectsInvalidPortWithoutWriting(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(path, []byte("UNCHANGED=yes\n"), 0600); err != nil {

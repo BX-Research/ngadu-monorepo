@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import AppFrame from "../components/AppFrame";
+import { useAuth } from "../components/AuthProvider";
 import ProfilePhoto from "../components/ProfilePhoto";
 import { loadLeaderboard, type Leaderboard } from "../lib/leaderboard";
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; data: Leaderboard };
 
 export default function LeaderboardRoute() {
+  const { profile } = useAuth();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -18,7 +20,7 @@ export default function LeaderboardRoute() {
       if (!controller.signal.aborted) setState({ status: "error" });
     });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, profile?.id]);
 
   const data = state.status === "ready" ? state.data : null;
   const players = data?.players ?? [];

@@ -5,17 +5,19 @@ GO ?= go
 AIR ?= air
 DOCKER ?= docker
 FRONTEND_PORT ?= 3000
+FIREBASE_PROJECT ?= demo-ngadu
 
-.PHONY: help install install-frontend install-backend hooks dev dev-env dev-frontend dev-backend db-up db-stop db-down db-logs db-migrate db-status db-revision db-seed seed storage-up storage-stop storage-seed lint typecheck build start test-backend vet-backend check
+.PHONY: help install install-frontend install-backend hooks dev dev-env dev-frontend dev-backend auth-emulator db-up db-stop db-down db-logs db-migrate db-status db-revision db-seed seed storage-up storage-stop storage-seed lint typecheck build start test-backend vet-backend check
 
 help:
 	@printf '%s\n' \
 	  'Local development commands (no production database targets)' \
 	  'make install          Download frontend/Go dependencies and enable Git hooks' \
 	  'make dev              Start Docker PostgreSQL, Go backend with Air, and frontend' \
+	  'make auth-emulator    Start the Firebase Auth emulator (needs Java)' \
 	  'make dev-backend      Run the Go backend with Air live reload' \
 	  'make dev-frontend     Run Next.js development server' \
-	  'make dev-env          Write local S3 settings to root .env' \
+	  'make dev-env          Write local S3/Firebase settings and frontend env' \
 	  'make seed            Seed local PostgreSQL and S3 photo fixtures' \
 	  'make db-seed         Start, migrate, and seed local PostgreSQL' \
 	  'make storage-seed    Prepare local users and seed JPEG avatars' \
@@ -55,10 +57,17 @@ dev: dev-env
 	@trap 'trap - EXIT INT TERM; if jobs -p | read pid; then kill 0; fi' EXIT INT TERM; \
 	$(MAKE) dev-backend & \
 	$(MAKE) dev-frontend & \
+	$(MAKE) auth-emulator
 	wait
 
-dev-env: .env
+dev-env: .env frontend/.env.local
 	$(GO) -C backend run ./scripts/dev-env
+
+frontend/.env.local:
+	cp frontend/.env.example frontend/.env.local
+
+auth-emulator:
+	$(BUN) x firebase-tools emulators:start --only auth --project $(FIREBASE_PROJECT)
 
 dev-frontend:
 	$(BUN) run dev --hostname 127.0.0.1 --port $(FRONTEND_PORT)

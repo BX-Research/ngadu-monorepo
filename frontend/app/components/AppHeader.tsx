@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useAuth } from "./AuthProvider";
 
 function Shuttlecock() {
   return (
@@ -13,13 +16,28 @@ function Shuttlecock() {
 }
 
 export default function AppHeader({ neutral = false }: { neutral?: boolean }) {
+  const { status, profile, user, signOut } = useAuth();
+  const name = profile?.display_name ?? user?.displayName ?? user?.email?.split("@")[0] ?? "Player";
+  const initial = name.trim().charAt(0).toUpperCase() || "?";
+
   return (
     <header className="app-header">
       <Link className="brand" href="/" aria-label="Ngadu home">
         <span>ngadu.</span>
         <Shuttlecock />
       </Link>
-      <span className="avatar" role="img" aria-label={neutral ? "Guest profile" : "Alex Morgan, demo player"}>{neutral ? "?" : "A"}</span>
+      {status === "signed-in" ? (
+        <div className="auth-actions">
+          <span className="avatar" title={name} aria-label={`${name}, signed in`}>{initial}</span>
+          <span className="auth-name">{name}</span>
+          <button className="signout-button" type="button" onClick={() => void signOut()}>Sign out</button>
+        </div>
+      ) : (
+        <div className="auth-actions">
+          {neutral && <span className="avatar" role="img" aria-label="Guest profile">?</span>}
+          <Link className="signout-button" href="/login">Sign in</Link>
+        </div>
+      )}
     </header>
   );
 }

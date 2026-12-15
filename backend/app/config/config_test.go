@@ -19,3 +19,24 @@ func TestLoadUsesGenericS3Settings(t *testing.T) {
 		t.Fatal("configuration did not use generic environment settings")
 	}
 }
+
+func TestLoadReadsOptionalFirebaseProject(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example.invalid/ngadu")
+	t.Setenv("FIREBASE_PROJECT_ID", "test-project")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.FirebaseProjectID != "test-project" {
+		t.Fatalf("FirebaseProjectID = %q", cfg.FirebaseProjectID)
+	}
+
+	t.Setenv("FIREBASE_PROJECT_ID", "")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.FirebaseProjectID != "" {
+		t.Fatalf("empty FirebaseProjectID = %q", cfg.FirebaseProjectID)
+	}
+}

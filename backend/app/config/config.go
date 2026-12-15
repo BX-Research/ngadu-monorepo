@@ -10,9 +10,10 @@ import (
 )
 
 type Config struct {
-	DatabaseURL string
-	Address     string
-	S3          storage.Config
+	DatabaseURL       string
+	Address           string
+	FirebaseProjectID string
+	S3                storage.Config
 }
 
 func Load() (Config, error) {
@@ -24,7 +25,12 @@ func Load() (Config, error) {
 	if port == "" {
 		port = "8080"
 	}
-	return Config{DatabaseURL: databaseURL, Address: net.JoinHostPort("127.0.0.1", port), S3: StorageFromEnv()}, nil
+	return Config{
+		DatabaseURL:       databaseURL,
+		Address:           net.JoinHostPort("127.0.0.1", port),
+		FirebaseProjectID: os.Getenv("FIREBASE_PROJECT_ID"),
+		S3:                StorageFromEnv(),
+	}, nil
 }
 
 // StorageFromEnv reads explicit S3 settings; callers load their environment first.

@@ -4,12 +4,21 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import AppFrame from "../../components/AppFrame";
+import AuthGuard from "../../components/AuthGuard";
 import { createDemoMatch, DEMO_PLAYERS, type DemoPlayer, type MatchFormat } from "../../lib/demoMatches";
 
 const signedInPlayer = DEMO_PLAYERS[0];
 const accounts = DEMO_PLAYERS.filter((player) => player.id !== signedInPlayer.id);
 
 export default function NewMatchRoute() {
+  return (
+    <AuthGuard>
+      <NewMatchContent />
+    </AuthGuard>
+  );
+}
+
+function NewMatchContent() {
   const router = useRouter();
   const [format, setFormat] = useState<MatchFormat>("Singles");
   const [allyId, setAllyId] = useState("");

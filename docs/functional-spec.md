@@ -32,12 +32,12 @@ Firebase manages login identities. PostgreSQL stores application data linked to 
 | Directory | Purpose | Current state |
 | --- | --- | --- |
 | frontend | Frontend with its own package manifest and Bun lockfile | Database-backed local leaderboard; dashboard/matches remain demo flows |
-| backend | Separate Go backend | Health/readiness server, local user lookup, and development seeder; protected application endpoints pending |
+| backend | Separate Go backend | Health/readiness server, local user lookup, public leaderboard, verified Google identity (`/api/me`), and development seeder; broader protected endpoints pending |
 | docs | Functional specification | Maintained in Markdown |
 
 Root Bun scripts delegate to the frontend; the Makefile also provides Go and local database commands. Each service keeps its own toolchain. Sharing one repository does not require a JavaScript workspace or an extra build orchestrator.
 
-The Go backend provides operational health/readiness endpoints. Goose SQL migrations define the current minimal schema. A separate development seeder inserts fixture data. Migrations run through a Go program under backend/scripts; no standalone Goose installation is required. Development fixtures live in backend/seeds/dev.sql and run through psql inside the local Compose database container. Docker Compose runs local PostgreSQL. A local development GET /api/users/{id} endpoint queries a user by application UUID and returns id, firebase_uid, display_name, and created_at. It returns 400 for invalid UUIDs, 404 for missing users, and 503 for database failures. This inspection endpoint has no authentication or application authorization checks; Firebase integration and protected application API endpoints remain unimplemented; the dashboard and match pages use demo data. A local-only leaderboard now reads seeded PostgreSQL ratings and private SeaweedFS S3 photos through Go and a same-origin Next.js proxy. The following sections describe proposed application behavior.
+The Go backend provides operational health/readiness endpoints. Goose SQL migrations define the current minimal schema. A separate development seeder inserts fixture data. Migrations run through a Go program under backend/scripts; no standalone Goose installation is required. Development fixtures live in backend/seeds/dev.sql and run through psql inside the local Compose database container. Docker Compose runs local PostgreSQL. A local development GET /api/users/{id} endpoint queries a user by application UUID and returns id, firebase_uid, display_name, and created_at. It returns 400 for invalid UUIDs, 404 for missing users, and 503 for database failures. This inspection endpoint has no authentication or application authorization checks; Firebase integration and protected application API endpoints remain unimplemented; the dashboard and match pages use demo data. A local-only leaderboard now reads seeded PostgreSQL ratings and private SeaweedFS S3 photos through Go and a same-origin Next.js proxy. Google sign-in through Firebase Authentication is implemented: the frontend obtains an ID token, the Go backend verifies it with the Firebase Admin SDK, and `GET /api/me` provisions or reuses the PostgreSQL profile. The following sections describe proposed application behavior unless they mark an item as implemented.
 
 ## 4. Proposed first release
 
@@ -56,8 +56,9 @@ Payments, receipt uploads, chat, tournaments, production rankings, notifications
 ## 5. Users and permissions
 
 The current leaderboard is globally visible in local development. Google sign-in
-is planned for identifying players. Protected profile edits and session actions
-will verify identity and the permissions required by the action.
+is implemented for identifying players through a verified Firebase UID.
+Broader protected profile edits and session actions will verify identity and the
+permissions required by the action; those operations remain unimplemented.
 
 Player and organizer capabilities for sessions remain proposed. Organizers may
 manage sessions and publish pairings; how organizer privileges are assigned is
@@ -66,7 +67,7 @@ Hiding a button is not an authorization check.
 
 ## 6. Authentication and profiles
 
-### Google sign-in
+### Google sign-in (implemented)
 
 1. The user chooses “Continue with Google.”
 2. The frontend completes sign-in through Firebase Authentication.
@@ -75,6 +76,12 @@ Hiding a button is not an authorization check.
 5. Signed-in players enter the app.
 
 Cancelling login leaves the user signed out. Failures show a useful message and allow retry. The frontend may refresh an expired token through Firebase; if authentication cannot be restored, the user signs in again. Signing out clears protected data from the current view.
+
+If `/api/me` returns 503 or the network fails, the player stays signed in and
+can choose **Retry now**. Automatic retries wait 1, 2, 4, 8, and 16 seconds,
+then 60 seconds between attempts. A retry due in a hidden tab waits until the
+tab becomes visible. Retries stop on success, sign-out, or account change.
+An open leaderboard refreshes when the profile loads.
 
 A client-supplied user ID or email is not proof of identity. The Firebase UID, rather than email, links the identity to PostgreSQL.
 
@@ -116,8 +123,9 @@ reruns preserve edits to profiles, ratings, and existing photo objects.
 The reset migration is forward-only because discarded records cannot be
 reconstructed by rollback. Historical migrations remain unchanged.
 
-The current local read API has no authentication. Firebase verification and
-application permissions for future protected operations remain unimplemented.
+The leaderboard read API remains public and unauthenticated. Firebase ID-token
+verification is implemented for `GET /api/me`; application permissions for
+future protected operations remain unimplemented.
 Seasons, separate match-format ladders, score-driven rating updates, upload APIs/UI,
 and dashboard/match-page integration remain outside this implementation. Demo
 match results in browser storage do not update global ratings.
@@ -205,7 +213,12 @@ The API distinguishes unauthenticated requests, denied access, invalid input, mi
 
 `make dev` starts PostgreSQL through Docker Compose, waits for database health, applies migrations and seeds development fixtures, then runs the backend and Next.js concurrently through Make. The shell recipe waits for both processes; if one app exits, the other remains running until stopped. Ctrl+C stops both app processes; PostgreSQL can be stopped separately with `make db-stop`. Its named volume persists across ordinary stops and restarts. `make seed` migrates and seeds the local development database and initializes private S3 photo fixtures; `make db-seed` runs only the database steps. `make db-migrate` applies migrations, `make db-status` shows migration status, and `make db-revision msg=NAME` creates a SQL template. All Make service/database commands target local development and ignore ambient DATABASE_URL. Root `.env` or shell variables configure development database credentials. Next.js uses its default port 3000, the Go backend listens on localhost:8080, and PostgreSQL listens on localhost:5432. Docker Compose also runs SeaweedFS on loopback port 9000; frontend/backend production images remain pending. Production storage and deployment remain undecided.
 
-Development login may use a real Firebase development project, the Firebase Auth emulator, or both. Emulator tests simulate identities and do not prove genuine Google sign-in works. Production credentials and data stay separate from development.
+Development login defaults to the Firebase Auth emulator (`make auth-emulator`);
+the same code supports a real Firebase project through environment
+configuration. The frontend reads `NEXT_PUBLIC_FIREBASE_*` from
+`frontend/.env.local`; Go reads `FIREBASE_PROJECT_ID` from root `.env`.
+Emulator tests simulate identities and do not prove genuine Google sign-in works.
+Production credentials and data stay separate from development.
 
 Production hosting, domain, backups, restore procedures, and monitoring are undecided. Repository publication does not deploy the application.
 
@@ -221,6 +234,17 @@ Implemented leaderboard acceptance checks:
 6. Database failures show a retryable error rather than sample standings.
 7. Shared seeds are repeatable and preserve later local edits.
 8. The reset migration preserves profiles and restores fixture ratings after seeding.
+
+Implemented authentication checks:
+
+1. Requests without a bearer token, or with a malformed, expired, or invalid
+   token, are rejected without creating a user.
+2. The first valid `/api/me` request creates exactly one user and one default
+   rating; concurrent first requests do not duplicate either row.
+3. Later `/api/me` requests reuse the profile and preserve an edited display
+   name.
+4. Signed-out visitors are redirected from protected pages to `/login`, while
+   `/leaderboard` stays public.
 
 Proposed session acceptance checks remain: joining/leaving must preserve unique
 participation and capacity; pairings must contain eligible players without
@@ -243,7 +267,7 @@ checks must be tested when protected application operations are implemented.
 | Updates | Manual refresh, polling, or immediate updates |
 | Styling | CSS approach and component library |
 | API contract | API style, schemas, routing, session transport |
-| Development login | Real Firebase project, emulator, or both |
+| Development login | Resolved: Auth emulator by default; real project supported by configuration |
 | Uploads | Whether the first release needs uploaded files |
 
 Confirmed technology choices remain stable while these questions are resolved. Proposed features and unselected backend tooling are not implied commitments.
