@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { readFirebaseConfig } from "./firebaseConfig";
 import { authErrorMessage } from "./authErrors";
-import { isPublicPath } from "./authRoutes";
 import { fetchProfile, ProfileUnauthorized, ProfileUnavailable } from "./me";
 
 const env = {
@@ -59,12 +58,32 @@ test("auth errors are friendly and distinct", () => {
   assert.match(authErrorMessage(undefined), /try again/i);
 });
 
-test("only login and leaderboard are public", () => {
-  for (const path of ["/login", "/login/", "/leaderboard", "/leaderboard/anything"]) {
-    assert.equal(isPublicPath(path), true, path);
+test("layout renders children unconditionally and only login and leaderboard are public", () => {
+  const layoutSource = readFileSync(new URL("../layout.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(layoutSource, /AuthGuard/);
+
+  const appDir = new URL("../", import.meta.url);
+  const pages: string[] = [];
+  function walk(dir: URL, prefix = "") {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        walk(new URL(`${entry.name}/`, dir), `${prefix}${entry.name}/`);
+      } else if (entry.name === "page.tsx") {
+        pages.push(`${prefix}${entry.name}`);
+      }
+    }
   }
-  for (const path of ["/", "/matches", "/profile"]) {
-    assert.equal(isPublicPath(path), false, path);
+  walk(appDir);
+
+  const publicPages = new Set(["login/page.tsx", "leaderboard/page.tsx"]);
+  assert.ok(pages.length > publicPages.size);
+  for (const page of pages) {
+    const source = readFileSync(new URL(`../${page}`, import.meta.url), "utf8");
+    if (publicPages.has(page)) {
+      assert.doesNotMatch(source, /<AuthGuard>/, page);
+    } else {
+      assert.match(source, /<AuthGuard>/, page);
+    }
   }
 });
 

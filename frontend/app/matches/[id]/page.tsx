@@ -5,12 +5,19 @@ import { Suspense, useState, useSyncExternalStore } from "react";
 import { useParams } from "next/navigation";
 import AppFrame from "../../components/AppFrame";
 import AppHeader from "../../components/AppHeader";
+import AuthGuard from "../../components/AuthGuard";
 import Scoreboard from "../../components/Scoreboard";
 import { demoMatchesSnapshot, parseDemoMatchesSnapshot, subscribeDemoMatches, submitDemoMatchResult } from "../../lib/demoMatches";
 import { opponentNames, shortDate, signedPoints, teamNames } from "../../lib/display";
 
 export default function MatchDetailRoute() {
-  return <Suspense fallback={<main className="app-shell"><AppHeader /><div className="content"><p className="state-panel" role="status">Loading match…</p></div></main>}><MatchDetailContent /></Suspense>;
+  return (
+    <AuthGuard>
+      <Suspense fallback={<main className="app-shell"><AppHeader /><div className="content"><p className="state-panel" role="status">Loading match…</p></div></main>}>
+        <MatchDetailContent />
+      </Suspense>
+    </AuthGuard>
+  );
 }
 
 function MatchDetailContent() {

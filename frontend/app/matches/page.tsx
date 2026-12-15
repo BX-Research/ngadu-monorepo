@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import AppFrame from "../components/AppFrame";
+import AuthGuard from "../components/AuthGuard";
 import { demoMatchesSnapshot, parseDemoMatchesSnapshot, subscribeDemoMatches } from "../lib/demoMatches";
 import { opponentNames, shortDate, signedPoints, teamNames } from "../lib/display";
 
@@ -16,6 +17,14 @@ const sampleResults: Row[] = [
 ];
 
 export default function MatchesRoute() {
+  return (
+    <AuthGuard>
+      <MatchesContent />
+    </AuthGuard>
+  );
+}
+
+function MatchesContent() {
   const snapshot = useSyncExternalStore(subscribeDemoMatches, demoMatchesSnapshot, () => null);
   const created = parseDemoMatchesSnapshot(snapshot ?? "[]");
   const rows: Row[] = [

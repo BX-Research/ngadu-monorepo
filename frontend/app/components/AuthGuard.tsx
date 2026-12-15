@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { isPublicPath } from "../lib/authRoutes";
 import { useAuth } from "./AuthProvider";
 
 function StatusPanel({ title, children }: { title: string; children: ReactNode }) {
@@ -20,16 +19,13 @@ function StatusPanel({ title, children }: { title: string; children: ReactNode }
 }
 
 export default function AuthGuard({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
   const router = useRouter();
   const { status } = useAuth();
-  const publicPath = isPublicPath(pathname);
 
   useEffect(() => {
-    if (!publicPath && status === "signed-out") router.replace("/login");
-  }, [publicPath, router, status]);
+    if (status === "signed-out") router.replace("/login");
+  }, [router, status]);
 
-  if (publicPath) return <>{children}</>;
   if (status === "signed-in") return <>{children}</>;
   if (status === "unavailable") {
     return (
