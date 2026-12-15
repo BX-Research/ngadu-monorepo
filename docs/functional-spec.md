@@ -77,6 +77,12 @@ Hiding a button is not an authorization check.
 
 Cancelling login leaves the user signed out. Failures show a useful message and allow retry. The frontend may refresh an expired token through Firebase; if authentication cannot be restored, the user signs in again. Signing out clears protected data from the current view.
 
+If `/api/me` returns 503 or the network fails, the player stays signed in and
+can choose **Retry now**. Automatic retries wait 1, 2, 4, 8, and 16 seconds,
+then 60 seconds between attempts. A retry due in a hidden tab waits until the
+tab becomes visible. Retries stop on success, sign-out, or account change.
+An open leaderboard refreshes when the profile loads.
+
 A client-supplied user ID or email is not proof of identity. The Firebase UID, rather than email, links the identity to PostgreSQL.
 
 ### Player profiles

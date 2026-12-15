@@ -10,7 +10,8 @@ import {
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { authErrorMessage } from "../lib/authErrors";
 import { getFirebaseAuth } from "../lib/firebase";
-import { fetchProfile, ProfileUnauthorized, ProfileUnavailable, type Profile } from "../lib/me";
+import { fetchProfile, type Profile } from "../lib/me";
+import { startProfileSync, type ProfileSyncState } from "../lib/profileSync";
 
 export type AuthStatus = "loading" | "signed-out" | "signed-in" | "unavailable";
 
@@ -18,6 +19,8 @@ type AuthContextValue = {
   status: AuthStatus;
   user: User | null;
   profile: Profile | null;
+  profileStatus: ProfileSyncState["status"] | null;
+  retryProfile: () => void;
   notice: string | null;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -41,60 +44,50 @@ function errorCode(error: unknown): string | undefined {
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileState, setProfileState] = useState<ProfileSyncState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const mounted = useRef(true);
-  const requestID = useRef(0);
+  const sync = useRef<ReturnType<typeof startProfileSync> | null>(null);
+  const retryProfile = useCallback(() => sync.current?.retry(), []);
+  const cancelProfileSync = useCallback(() => {
+    sync.current?.cancel();
+    sync.current = null;
+  }, []);
 
   useEffect(() => {
-    mounted.current = true;
     const auth = getFirebaseAuth();
     if (!auth) {
       // One-time status from the synchronous config check; there is no external
       // subscription to wait for when Firebase is not configured.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setStatus("unavailable");
-      return () => {
-        mounted.current = false;
-      };
+      return;
     }
 
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      const request = ++requestID.current;
-      if (!nextUser) {
-        setUser(null);
-        setProfile(null);
-        setStatus("signed-out");
-        return;
-      }
-
+      cancelProfileSync();
+      setProfileState(null);
       setUser(nextUser);
-      setStatus("signed-in");
-      void (async () => {
-        try {
-          const result = await fetchProfile((force) => nextUser.getIdToken(force));
-          if (mounted.current && request === requestID.current && auth.currentUser?.uid === nextUser.uid) {
-            setProfile(result);
-          }
-        } catch (error) {
-          if (!mounted.current || request !== requestID.current) return;
-          if (error instanceof ProfileUnauthorized) {
+      setStatus(nextUser ? "signed-in" : "signed-out");
+      if (!nextUser) return;
+
+      sync.current = startProfileSync(
+        (signal) => fetchProfile((force) => nextUser.getIdToken(force), fetch, signal),
+        (state) => {
+          if (auth.currentUser?.uid !== nextUser.uid) return;
+          setProfileState(state);
+          if (state.status === "unauthorized") {
             setNotice("Your session expired. Please sign in again.");
-            await firebaseSignOut(auth);
-          } else if (error instanceof ProfileUnavailable) {
-            setProfile(null);
-          } else {
-            setNotice("Could not load your profile. Please try again.");
+            void firebaseSignOut(auth);
           }
-        }
-      })();
+        },
+      );
     });
 
     return () => {
-      mounted.current = false;
       unsubscribe();
+      cancelProfileSync();
     };
-  }, []);
+  }, [cancelProfileSync]);
 
   const signInWithGoogle = useCallback(async () => {
     const auth = getFirebaseAuth();
@@ -113,14 +106,19 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const auth = getFirebaseAuth();
+    cancelProfileSync();
     setNotice(null);
-    setProfile(null);
+    setProfileState(null);
     if (auth) await firebaseSignOut(auth);
-  }, []);
+  }, [cancelProfileSync]);
 
-  const value = useMemo(
-    () => ({ status, user, profile, notice, signInWithGoogle, signOut }),
-    [status, user, profile, notice, signInWithGoogle, signOut],
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      status, user, notice, signInWithGoogle, signOut, retryProfile,
+      profile: profileState?.status === "ready" ? profileState.profile : null,
+      profileStatus: profileState?.status ?? null,
+    }),
+    [status, user, profileState, notice, signInWithGoogle, signOut, retryProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -245,6 +245,9 @@ a.result-row:hover .result-players { text-decoration: underline; text-underline-
 }
 
 /* ---------- Auth ---------- */
+.profile-notice { display: flex; align-items: center; gap: 16px; padding: 8px var(--gutter); background: var(--chip); font-size: 14px; }
+.profile-notice .text-link { flex: none; margin-left: auto; cursor: pointer; }
+.profile-notice .text-link:disabled { color: var(--muted); cursor: wait; }
 .auth-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .auth-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; }
 .signout-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 2px solid #ffffff66; border-radius: 10px; background: transparent; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
